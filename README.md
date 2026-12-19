@@ -16,12 +16,12 @@ Laboratório de auditoria de segurança em ambiente controlado, feito como proje
 | Hydra | 9.7 |
 | Nmap | 7.99 |
 
-A Kali usa só o adaptador host-only, sem acesso à internet durante os testes. No VirtualBox, o Metasploitable aparece como Ubuntu (64 bits), embora o sistema seja de 32 bits.
+A Kali usa só o adaptador host-only, sem acesso à internet durante os testes. No VirtualBox, o Metasploitable aparece como Ubuntu (64 bits), embora o sistema seja de 32 bits mas como ele funciona do mesmo jeito mantive assim.
 
 ![VM Kali no VirtualBox](images/01-virtualbox-kali.png)
 ![VM Metasploitable no VirtualBox](images/02-virtualbox-metasploitable.png)
 
-IP do alvo, confirmado com `ip a` no Metasploitable:
+IP do alvo, confirmado com `ip a` no inet do Eth0 do Metasploitable:  `192.168.56.101`
 
 ![IP do Metasploitable](images/03-metasploitable-ip.png)
 
@@ -44,7 +44,7 @@ Conectividade da Kali com o alvo, confirmada com `ping -c 3 192.168.56.101`, sem
 ```
 projeto-forca-bruta/
 ├── README.md
-├── images/            (14 prints, citados nas seções abaixo)
+├── images/            
 ├── resultados/
 │   ├── enum4linux.txt
 │   ├── ftp.txt
@@ -64,9 +64,8 @@ Conteúdo das wordlists:
 - `user.txt`: `user`, `admin`, `msfadmin`, `root`
 - `pass.txt`: `123456`, `password`, `qwerty`, `msfadmin`
 - `senhas_sprayu.txt`: `password`, `123456`, `welcome123`, `msfadmin`
-- `smb_user.txt`: `user`, `msfadmin`, `service` (contas de pessoas, ver seção 4)
+- `smb_user.txt`: `user`, `msfadmin`, `service` 
 
-> **Nota sobre o `-O` do Medusa:** a opção acrescenta o resultado ao arquivo, sem apagar o conteúdo anterior. Antes de repetir um ataque, apague o arquivo de saída.
 
 ## 1. Reconhecimento (nmap)
 
@@ -97,7 +96,7 @@ A varredura completa encontrou 7 portas que a padrão não mostrou:
 Serviços usados nos cenários seguintes:
 
 - **21/tcp (FTP):** vsftpd 2.3.4
-- **2121/tcp (FTP):** ProFTPD 1.3.1, não foi alvo deste teste
+- **2121/tcp (FTP):** ProFTPD 1.3.1, não foi alvo deste teste em específico
 - **80/tcp (HTTP):** Apache 2.2.8, com o DVWA
 - **139 e 445/tcp (SMB):** Samba. O nmap identificou 3.X–4.X, e o `smbclient` confirmou 3.0.20
 
@@ -132,6 +131,8 @@ Prints:
 ## 3. Formulário web (DVWA) com Hydra
 
 **Por que não o Medusa:** o módulo `http` do Medusa 2.3 só faz autenticação HTTP padrão, a janela de usuário e senha do navegador. A ajuda do módulo (`medusa -M http -q`) lista as opções USER-AGENT, DIR, METHOD, AUTH, DOMAIN e CUSTOM-HEADER. Não existem opções para formulário (FORM, PAGE ou FAIL). Tentei usar essas opções do vídeo, e o Medusa respondeu `Invalid method`, marcando algumas tentativas como `[SUCCESS]` sem ter validado nada. Por isso usei o Hydra.
+
+Um dos principais motivos para eu investigar esse comportamento a fundo foi a própria gravação da videoaula: durante a execução com o Medusa, a instrutora comentou que, após o primeiro acerto, as tentativas seguintes tendiam a aparecer como sucesso mesmo sem serem válidas — gerando vários falsos positivos na tela. Na prática, o problema ficava ainda mais confuso porque a credencial correta nem sempre aparecia em primeiro lugar (às vezes entrava antes no fluxo, mas figurava em segundo ou terceiro na saída, fora de ordem), dificultando identificar o resultado real no meio do ruído.
 
 **Texto de falha:** confirmado no navegador. Ao errar a senha, aparece `Login failed` abaixo do botão Login. A requisição de login envia os campos `username`, `password` e `Login`.
 
@@ -190,14 +191,34 @@ Prints:
 ![Saída do Medusa no SMB](images/13-smb-medusa.png)
 ![Validação no SMB](images/14-smb-validacao.png)
 
-## Problemas encontrados e soluções
+## Falhas de segurança encontradas e correções
 
-1. **Nome do módulo digitado errado.** `-M fpt` em vez de `-M ftp`. O Medusa não carregou o módulo e não fez nenhuma tentativa. Solução: conferir o nome do módulo antes de rodar.
-2. **Módulo HTTP do Medusa sem suporte a formulário.** As opções `-m PAGE`, `-m FORM` e `-m FAIL` não existem na versão 2.3, e o Medusa marcou resultados falsos como `[SUCCESS]`. Solução: usar o Hydra no DVWA e confirmar o acerto no navegador.
-3. **Caminho relativo errado no spraying do SMB.** Rodei o comando dentro de `wordlists`, e o Medusa não achou `wordlists/smb_user.txt` (`FATAL: Failed to open file`). Solução: rodar o comando a partir da pasta do projeto.
-4. **Caracteres trocados pelo teclado (ABNT2).** Os caracteres `/`, `\`, `|`, `~` e `^` saíram errados em alguns comandos, o que quebrou caminhos e fez o `awk` falhar. Solução: usar caminhos relativos e conferir o comando com `ls` e `cat` antes de rodar.
-5. **Usuário digitado errado no login manual do FTP.** Digitei um nome que não existe e recebi `530 Login incorrect`. Não era um problema do serviço. Repeti o login com `msfadmin` e recebi `230 Login successful`.
-6. **Porta do FTP.** O nmap mostrou FTP na porta 21 (vsftpd 2.3.4) e na 2121 (ProFTPD 1.3.1). Solução: declarar a porta no comando (`-n 21`) e registrar o alvo no relatório.
+1. **Senhas fracas e padrão.** O Medusa achou `msfadmin` com a senha `msfadmin` no FTP, e o Hydra achou `admin` com a senha `password` no DVWA. **Obtido:** acesso ao FTP e à área logada do DVWA.
+   **Solução:** trocar senhas padrão no primeiro uso, exigir senhas fortes e remover contas de teste.
+
+2. **Mesma senha em serviços diferentes.** A senha `msfadmin` também deu acesso ao SMB. **Obtido:** acesso ao SMB com a mesma credencial usada no FTP.
+   **Solução:** senhas únicas por serviço, gerenciador de senhas e contas separadas por função.
+
+3. **Sem limite de tentativas de login.** Nenhum serviço bloqueou as tentativas: 16 no FTP em cerca de 6 segundos, 16 no DVWA e 12 no SMB. **Obtido:** as listas de senhas foram testadas por completo.
+   **Solução:** bloquear o IP ou a conta após poucas falhas, registrar tentativas repetidas e exigir segundo fator quando possível.
+
+4. **Login web sem criptografia.** O DVWA é servido em HTTP, e o navegador marca a página como "Not Secure". Usuário e senha viajam sem proteção, e quem estiver no caminho da rede pode lê-los.
+   **Solução:** HTTPS com certificado válido, redirecionamento de HTTP para HTTPS e cookies de sessão com as flags Secure e HttpOnly.
+
+5. **FTP sem criptografia e com versão antiga.** O vsftpd 2.3.4, na porta 21, envia credenciais em texto puro. Essa versão é conhecida por ter sido distribuída com um backdoor (CVE-2011-2523), que não foi testado neste laboratório.
+   **Solução:** trocar por SFTP ou FTPS, atualizar o servidor ou desativar o FTP.
+
+6. **Enumeração anônima de usuários no SMB.** Sem credenciais, o `enum4linux -a` listou 35 contas, incluindo `msfadmin`, `user` e `service`. **Obtido:** lista de nomes de usuário para o password spraying.
+   **Solução:** restringir o acesso anônimo no Samba (`restrict anonymous = 2`) e não expor contas que não precisam aparecer.
+
+7. **Conta comum com acesso ao compartilhamento administrativo.** A conta `msfadmin` acessou o `ADMIN$` ("Access Allowed") e os demais compartilhamentos do servidor aparecem na listagem. **Obtido:** acesso ao `ADMIN$` com uma conta de usuário comum.
+   **Solução:** remover o acesso de contas comuns ao `ADMIN$`, limitar cada compartilhamento a usuários específicos com `valid users` e desativar os que não são necessários.
+
+8. **Serviços desnecessários expostos.** A varredura padrão encontrou 23 portas abertas, e a completa, 30. Entre elas estão telnet (23), rsh (512 a 514), NFS (2049), X11 (6000), VNC (5900), MySQL (3306), PostgreSQL (5432) e a porta 1524, que o nmap identificou como `bindshell`. Esses serviços não foram testados, mas a exposição já amplia a superfície de ataque.
+   **Solução:** fechar no firewall as portas que não são necessárias, deixar os bancos de dados acessíveis só pela aplicação e desativar telnet e rsh, que não usam criptografia.
+
+9. **Versões antigas e banners visíveis.** O nmap identificou Apache 2.2.8, Samba 3.0.20, ProFTPD 1.3.1, UnrealIRCd (porta 6667) e distccd (porta 3632). Essas versões têm falhas públicas, e o banner mostra a versão para qualquer um que fizer a varredura. Essas falhas não foram testadas aqui.
+   **Solução:** atualizar ou remover os serviços antigos, ocultar a versão nos banners (no Apache, `ServerTokens Prod`) e manter um inventário dos serviços expostos.
 
 ## Mitigação
 
@@ -222,3 +243,12 @@ Em geral, desative os serviços que não são necessários. No alvo, estavam exp
 - Medusa: http://www.foofus.net/jmk/medusa/medusa.html
 - Nmap: https://nmap.org/book/
 - THC Hydra: https://github.com/vanhauser-thc/thc-hydra
+
+
+## Agradecimentos
+
+Agradeço à DIO e ao Santander pelo curso de cibersegurança, e a todos os instrutores e instrutoras que participaram das aulas.
+
+## Autor
+
+Nicolas Clayton Parpinelli: [GitHub](https://github.com/Nicolas-Clayton-Parpinelli)
